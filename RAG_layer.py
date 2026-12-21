@@ -65,6 +65,7 @@ class RAGClient(QdrantClient):
             print('File type not supported yet!')
             return None
 
+        return chunks
 
     def load_url(self, url):
         loader = WebBaseLoader(url)
@@ -82,7 +83,7 @@ class RAGClient(QdrantClient):
 
         return texts
 
-    def initiateClient(self, filepath):
+    def initializeClient(self, filepath):
 
         client = QdrantClient(path=filepath)
 
@@ -95,4 +96,12 @@ class RAGClient(QdrantClient):
         )
 
         return client
+
+    def saveChunksToClient(self, chunks, client):
+        if client:
+            for chunk in chunks:
+                client.save_chunk(chunk)
+        else:
+            print("Chunks not saved as client was not initialized!")
+
 
