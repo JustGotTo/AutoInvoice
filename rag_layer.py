@@ -7,6 +7,8 @@ from qdrant_client.models import VectorParams, Distance
 
 from pathlib import Path
 
+from model_embed import EmbedVectors
+
 class RAGClient(QdrantClient):
 
     def __init__(self, **kwargs):
@@ -17,6 +19,7 @@ class RAGClient(QdrantClient):
         self.context_window = 1500
 
         self.client = None
+        self.embedder = EmbedVectors(embedding_dim=self.chunk_size)
 
     def load_file(self, file_path):
 
@@ -101,6 +104,7 @@ class RAGClient(QdrantClient):
         )
 
         return self.client
+
 
     def saveChunksToClient(self, chunks, client):
         if client:

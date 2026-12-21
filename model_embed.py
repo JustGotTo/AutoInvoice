@@ -1,12 +1,13 @@
 import ollama
 
 class EmbedVectors():
-    def __init__(self, embedding_dim=1024):
+    def __init__(self, embedding_dim=1024, model="qwen3-embedding:0.6b"):
         self.embedding_dim = embedding_dim
+        self.model=model
 
     def generateEmbeddings(self, text):
         response = ollama.embed(
-            model="qwen3-embedding:0.6b",
+            model=self.model,
             input=text
         )
 
