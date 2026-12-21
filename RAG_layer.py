@@ -16,6 +16,8 @@ class RAGClient(QdrantClient):
         self.chunks_overlap = 128
         self.context_window = 1500
 
+        self.client = None
+
     def load_file(self, file_path):
 
         file_type = Path(file_path).suffix
@@ -51,6 +53,9 @@ class RAGClient(QdrantClient):
                 )
 
                 chunks = splitter.split_documents(docs)
+            else:
+                #In case length of docs is smaller than context window.
+                chunks = docs
 
         elif file_type == '.pdf':
             loader = PyPDFLoader(file_path)
@@ -85,9 +90,9 @@ class RAGClient(QdrantClient):
 
     def initializeClient(self, filepath):
 
-        client = QdrantClient(path=filepath)
+        self.client = QdrantClient(path=filepath)
 
-        client.create_collection(
+        self.client.create_collection(
             collection_name="RAG",
             vectors_config=VectorParams(
                 size=1024,
@@ -95,7 +100,7 @@ class RAGClient(QdrantClient):
             )
         )
 
-        return client
+        return self.client
 
     def saveChunksToClient(self, chunks, client):
         if client:

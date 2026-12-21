@@ -55,12 +55,14 @@ class Model:
                 self.messages.append({"role": "user", "content":prompt})
                 self.conversation_assistant = response["message"]["content"]
                 self.messages.append({"role":"assistant", "content": self.conversation_assistant})
-        print("Output generated, would you like to view? y/n")
-        inp = input()
-        if inp.lower() == "y":
-            print(response)
-        else:
-            print("Response is recorded instead")
+        print("Response generated")
         return response["message"]["content"]
+
+    def viewLatestOutput(self):
+        if self.conversation_assistant:
+            print("Model response: " + self.conversation_assistant)
+        else:
+            print("No output was produced")
+
 
     
