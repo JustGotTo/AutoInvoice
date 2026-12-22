@@ -132,8 +132,8 @@ class RAGClient(QdrantClient):
             print("URL is not valid")
             return None
 
-    def saveChunksToClient(self, chunks, client): #Parse chunks to the client
-        if client:
+    def saveChunksToClient(self, chunks): #Parse chunks to the client
+        if self.client:
             vectors = self.embedder.generateEmbeddings(chunks)
             self.document_count += 1
             document_id = f"doc_{self.document_count}"
@@ -157,15 +157,15 @@ class RAGClient(QdrantClient):
                     )
                 )
 
-            client.upsert(collection_name="RAG", points=points)
+            self.client.upsert(collection_name="RAG", points=points)
 
         else:
             print("Chunks not saved as client was not initialized!")
 
-    def removeDocumentFromClient(self, doc_id, client):
-        if client:
+    def removeDocumentFromClient(self, doc_id):
+        if self.client:
 
-            client.remove(collection_name="RAG", id=doc_id)
+            self.client.remove(collection_name="RAG", id=doc_id)
 
             self.document_count -= 1
 
@@ -173,4 +173,17 @@ class RAGClient(QdrantClient):
             print("document not deleted as client was not initialized!")
 
 
+    def search(self, query):
+        if self.client:
+            vectors = self.embedder.generateEmbeddings(query)
+
+            results = self.client.query_points(
+                collection_name="RAG",
+                query=vectors,
+                limit=5
+            )
+
+            return results
+        else:
+            print("Search failed as client was not initialized!")
 
