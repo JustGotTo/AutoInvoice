@@ -1,9 +1,13 @@
+import uuid
+import validators
+
 from langchain_community.document_loaders import PyMuPDFLoader, JSONLoader, WebBaseLoader, CSVLoader, Docx2txtLoader, \
     PyPDFLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter, RecursiveJsonSplitter
+import json
 
 from qdrant_client import QdrantClient
-from qdrant_client.models import VectorParams, Distance
+from qdrant_client.models import VectorParams, Distance, PointStruct
 
 from pathlib import Path
 
@@ -18,12 +22,14 @@ class RAGClient(QdrantClient):
         self.chunks_overlap = 128
         self.context_window = 1500
 
+        self.document_count = 0
+
         self.client = None
-        self.embedder = EmbedVectors(embedding_dim=self.chunk_size)
+        self.embedder = EmbedVectors(embedding_dim=1024)
 
-    def load_file(self, file_path):
+    def load_file(self, file_path): #Produces tokenized chunks from a retrieved file.
 
-        file_type = Path(file_path).suffix
+        file_type = Path(file_path).suffix.lower()
         if file_type == '.docx':
             loader = Docx2txtLoader(file_path)
             docs = loader.load()
@@ -42,6 +48,12 @@ class RAGClient(QdrantClient):
                                 jq_schema=".[].content",
                                 text_content=True)
             docs = loader.load()
+            for doc in docs:
+                if not isinstance(doc.page_content, str):
+                    doc.page_content = json.dumps(doc.page_content)
+
+                doc.metadata["source"] = str(Path(file_path))
+                doc.metadata["file_type"] = file_type
             splitter = RecursiveJsonSplitter(max_chunk_size=self.chunk_size)
 
             chunks = splitter.split_json(json_data=docs)
@@ -75,7 +87,7 @@ class RAGClient(QdrantClient):
 
         return chunks
 
-    def load_url(self, url):
+    def load_url(self, url): #Separate loader in case content is given through URL
         loader = WebBaseLoader(url)
         data_pages = loader.load_and_split()
         texts = []
@@ -91,7 +103,7 @@ class RAGClient(QdrantClient):
 
         return texts
 
-    def initializeClient(self, filepath):
+    def initializeLocalClient(self, filepath):
 
         self.client = QdrantClient(path=filepath)
 
@@ -105,12 +117,60 @@ class RAGClient(QdrantClient):
 
         return self.client
 
+    def initializeRemoteClient(self, url):
+        if validators.url(url):
+            self.client = QdrantClient(url=url)
+            self.client.create_collection(
+                collection_name="RAG",
+                vectors_config=VectorParams(
+                    size=1024,
+                    distance=Distance.COSINE
+                )
+            )
+            return self.client
+        else:
+            print("URL is not valid")
+            return None
 
-    def saveChunksToClient(self, chunks, client):
+    def saveChunksToClient(self, chunks, client): #Parse chunks to the client
         if client:
-            for chunk in chunks:
-                client.save_chunk(chunk)
+            vectors = self.embedder.generateEmbeddings(chunks)
+            self.document_count += 1
+            document_id = f"doc_{self.document_count}"
+
+            points = []
+
+            for i, (chunk, vector) in enumerate(zip(chunks, vectors)):
+
+                point_id = uuid.uuid4()
+
+                points.append(
+                    PointStruct(
+                        id=point_id,
+                        vector=vector,
+                        payload={
+                            "document_id": document_id,
+                            "chunk_id": i,
+                            "chunk": chunk.page_content,
+                            "meta": chunk.metadata
+                        }
+                    )
+                )
+
+            client.upsert(collection_name="RAG", points=points)
+
         else:
             print("Chunks not saved as client was not initialized!")
+
+    def removeDocumentFromClient(self, doc_id, client):
+        if client:
+
+            client.remove(collection_name="RAG", id=doc_id)
+
+            self.document_count -= 1
+
+        else:
+            print("document not deleted as client was not initialized!")
+
 
 
