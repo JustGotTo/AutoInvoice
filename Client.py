@@ -1,5 +1,3 @@
-import uuid
-import pandas
 import datetime
 from datetime import date
 
