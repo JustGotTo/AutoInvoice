@@ -47,5 +47,7 @@ class Client:
     def getEmail(self):
         return self.email
 
+    def exportClient(self):
+        return [self.getName(), self.getEmail(), self.getQueryList(), self.getDeadlineTime(), self.getAddingTime()]
 
 
